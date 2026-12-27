@@ -18,9 +18,11 @@ Fan pin `2` remains off, light-relay pin `3` remains open, and AD5263 `SHDN` pin
 
 ## Transaction Model
 
+The [Test 02 replacement](../02_I2cPassiveBaseline/README.md#handoff) responds at `0x44`. With only that sensor connected, this build enters missing-device recovery because it requires `0x45`.
+
 Initialization advances without blocking delay chains:
 
-1. probe `0x45`;
+1. probe `0x44` for diagnostics, then require `0x45` as the primary address;
 2. send Break/stop-periodic;
 3. wait at least 1 ms;
 4. soft-reset and wait for reset completion;

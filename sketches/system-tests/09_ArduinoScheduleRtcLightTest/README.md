@@ -2,7 +2,7 @@
 
 This maintenance revision also uses the shared retained-entity manifest for the `Grow Controller Tests` device. On connection it removes discovery for every known Test 02-09 entity not active in this sketch and clears orphaned states from the other known shared data prefix. Cleanup uses the existing ArduinoHA connection and publishes at most one retained deletion per loop pass.
 
-Status: ready for hardware validation
+Status: implemented. Hardware validation is pending the [reopened baselines and Test 08 infrastructure checks](../../../ROADMAP.md#installed-system-investigation).
 
 Sketch version: `1.0.2`
 

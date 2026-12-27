@@ -17,5 +17,6 @@ git_filter_repo.py
 /exports/
 /ha-history/
 /home-assistant-history/
+/worktrees/
 OTAupload.ps1
 /worktress/

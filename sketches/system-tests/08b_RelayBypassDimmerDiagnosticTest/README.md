@@ -15,6 +15,8 @@ and electrically meaningful OFF state.
 
 Sketch identity: 08b_RelayBypassDimmerDiagnosticTest v1.0.0.
 
+This build expects an SHT31 at `0x45`. The [Test 02 replacement](../02_I2cPassiveBaseline/README.md#handoff) responds at `0x44`. Resolve the open baseline and address mismatch before comparing runs. An SHT fault with the wrong address cannot establish a relationship to relay switching.
+
 ## Electrical safety and connection order
 
 This is a supervised mains diagnostic. Visible darkness is not galvanic or energetic isolation. The lamp driver

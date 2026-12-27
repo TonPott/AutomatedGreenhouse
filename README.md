@@ -14,6 +14,19 @@ The controller manages and monitors:
 
 The system should work with Home Assistant and also continue operating locally and autonomously if the connection is lost.
 
+## Start Here On The Development Branch
+
+Clone the branch with the installed-system tests and run commands from the repository root.
+
+```bash
+git clone --branch codex/ota-system-tests https://github.com/TonPott/AutomatedGreenhouse.git
+cd AutomatedGreenhouse
+```
+
+- [Production firmware](sketches/alpha/Smaeenhouse/) is under migration. The OTA-capable [system tests](sketches/system-tests/README.md) are standalone sketches. Their features and pin assignments can differ from production.
+- [Test 02](sketches/system-tests/02_I2cPassiveBaseline/README.md) is the current investigation. The passive scan sometimes finds SDA held low. Read the [open issues and next checks](ROADMAP.md#installed-system-investigation) before choosing a later sketch.
+- For a build-only check, follow [Setup](#setup) and [Compile Check](#compile-check). No board or private credentials are required. Before installing a sketch, review its wiring, safe states and [local credentials](#credentials). Keep the lamp disconnected from mains for Test 02.
+
 ## Project Structure
 
 ```text
@@ -68,7 +81,7 @@ The schematic in the project folder is the primary wiring reference. Text docume
 
 ## Setup
 
-Arduino CLI setup is a one-time preparation per local machine. The setup scripts may update Arduino indexes, install the board core, and prepare libraries.
+On Windows, install Arduino CLI and put `arduino-cli` on `PATH` first. The Linux setup script can install it in `$HOME/.local/bin`. If so, add that directory to your shell's `PATH` before compiling. Run setup once per toolchain. It may update indexes, install the board core, and prepare libraries.
 
 Windows:
 
@@ -107,6 +120,22 @@ Linux / Codex Cloud / GitHub Actions:
 
 The default sketch is `sketches/alpha/Smaeenhouse`. The default profile is `nano33iot`.
 
+To compile the current passive baseline on Windows, run the following in a fresh PowerShell session.
+
+```powershell
+$env:SKETCH = "sketches/system-tests/02_I2cPassiveBaseline"
+.\scripts\check-arduino.ps1
+Remove-Item Env:SKETCH
+```
+
+On Linux, set the sketch for this command only.
+
+```bash
+SKETCH=sketches/system-tests/02_I2cPassiveBaseline ./scripts/check-arduino.sh
+```
+
+Check for a successful compile and review the [Bash cleanup caveat](#credentials). These commands do not upload firmware.
+
 Hardware test example:
 
 ```powershell
@@ -135,11 +164,11 @@ Normal compile checks must not install missing dependencies. Run setup first whe
 
 ## Credentials
 
-Create a local `sketches/alpha/Smaeenhouse/Credentials.h` file based on `sketches/alpha/Smaeenhouse/Credentials.example.h`.
+For an actual upload, create an ignored `Credentials.h` **inside the selected sketch directory** from its own `Credentials.example.h`. For example, use the [Test 02 template](sketches/system-tests/02_I2cPassiveBaseline/Credentials.example.h) for the passive baseline. Set the local WiFi, MQTT and OTA values in the copy only. Preserve any existing local file.
 
-**Important:** `Credentials.h` must not be committed to the repository. The check scripts temporarily copy `Credentials.example.h` only when no real credentials file exists, and remove that temporary file after compilation.
+Keep production credentials in `sketches/alpha/Smaeenhouse/Credentials.h`. The compile scripts use the production example as a fallback for sketches without their own template. Never commit credentials or share compiled binaries containing them.
 
-For hardware-test compile checks that include credential-dependent modules, the scripts may temporarily copy the production example credentials into the selected test sketch folder. Real hardware uploads should use real local credentials, never committed credentials.
+For build-only checks, both scripts copy a template when the selected sketch has no credentials file. PowerShell removes the temporary file afterward. **Bash cleanup caveat:** the [Bash check](scripts/check-arduino.sh) captures a log line along with the temporary path, so cleanup can leave a placeholder behind. If the file was absent before the check, verify it matches the example before removing it. An ignored file may be invisible in `git status`.
 
 ## Cleanup
 

@@ -75,17 +75,34 @@ If a probe returns an error, retain its Wire code and the same scan's RTC/AD5263
 
 An address acknowledgement proves transport presence only. It does not validate sensor values, RTC time, EEPROM contents, AD5263 readback, or TSL25911 measurement quality.
 
+## Reading A Failure In Home Assistant
+
+Compare events within one boot using `I2C Uptime`, `I2C Reset Cause` and `I2C Scan Sequence`. Sequence numbers advance even when a scan is skipped. Use the same scan number across the following entities.
+
+| Evidence | Interpretation |
+| --- | --- |
+| `I2C Bus Status` shows `completed` | All probes returned. Look for `result=ok` or `result=device_error` in `I2C Test Step`. Check individual probe codes and error counters. A later clean scan clears `I2C Last Error`. |
+| `bus_stuck_skipped` and rising `I2C Bus Stuck Count` | Preflight prevented all five probes. Availability flags go off and control devices report `not_probed`. The count measures skipped scans, not distinct outages. |
+| Last visible `I2C Probe Phase` is `started` | Preserve the device, address and sequence. A missing return publication alone cannot distinguish a blocked call from a lost MQTT connection. |
+| WiFi joins, timeouts or module resets increase | Compare uptime before and after the gap. A NINA reset can occur while the MCU continues running. Check OTA separately from HA availability. |
+
 ## Results And Notes For The Next Test
 
-- Current status: **Reopened** for diagnostic revision `v1.2.4`; replacement-SHT bring-up, the four-hour isolated soak, WiFi recovery, and final OTA are pending.
+- **Reopened, v1.2.4.** The replacement SHT31 responded at `0x44`. In two runs, the last complete scan reached all five devices. After roughly three to four hours of uptime, subsequent preflight checks repeatedly sampled SDA low and SCL high. The required uninterrupted four-hour baseline remains unconfirmed. Repeat the controlled WiFi outage and final OTA as part of a clean run.
+- Isolated address NACKs affected multiple devices. Repeated WiFi reconnects also occurred during clean I2C runs without an MCU restart. Neither observation identifies what held SDA low. The line samples cannot identify the exact transition time between scans.
+- For the next comparison, record the wiring and supply configuration, the last complete scan, the first skipped scan, the line levels and whether HA and OTA remain available. Change one variable per run as described in the [roadmap](../../../ROADMAP.md#installed-system-investigation).
+
+### Earlier Revisions
 - Revision `v1.1.1` observation: with the SHT31 disconnected, HA became unavailable after one to two hours while OTA remained reachable. Code review traced this to a mismatched ArduinoHA initialization guard after a transient WiFi disconnect, not to the expected SHT address NACKs.
 - Revision `v1.1.2` proved missing-SHT handling, SHT hot-plug recovery, and WiFi/MQTT recovery, but a later connected-SHT run stopped both HA and OTA between scan 82 and the expected scan 83 at approximately 2,430 seconds uptime. The last completed scan showed all five devices available with zero errors, so the new revision must capture the in-progress operation rather than infer the cause from the previous completed scan.
 - Revision `v1.2.0` armed the watchdog in `setup()`. Because the installed NINA SPI transport contains an unbounded `waitForSlaveReady()` loop that does not feed the watchdog, the first post-OTA WiFi transaction could create repeated watchdog resets before MQTT or OTA initialized. Revision `v1.2.1` corrects that boot-order regression.
 - Revision `v1.2.1` restored boot and produced stable passive scans with no peripherals connected, but three OTA attempts ended in reset cause `watchdog` after upload completion. The watchdog remained active while `InternalStorage.apply()` disabled interrupts and copied flash, so its pre-apply feed could not cover the complete operation.
 - Revision `v1.2.2` attempted to disable the watchdog immediately before flash apply. Two observed OTA attempts still reset by watchdog after approximately one timeout period, and Arduino reported `Error flashing the sketch`. Because the board's effective watchdog state could not be proven safe across the non-returning flash-copy path, `v1.2.3` removes runtime watchdog activation and the OTA storage wrapper instead of adding another flash-path experiment.
 - Revision `v1.2.3` stayed available for more than four hours without the SHT31 or lamp, proving that expected missing-SHT NACKs no longer take HA or OTA offline. After 102 complete scans, however, SDA became persistently low and the sketch correctly skipped the next 424 scans while remaining online. Two TSL25911 NACKs and one recovered DS3231 and AT24C32 NACK occurred earlier in that boot. A small simultaneous smart-switch voltage/frequency/current change is retained as correlation only; it does not prove a logic-supply fault.
-- Revision `v1.2.4` probes the replacement SHT31 at its fixed default address `0x44` and removes stale per-device availability claims from bus-stuck scans. It does not add active bus recovery.
 - Historical result: the original baseline was accepted on 2026-07-15 after correcting the SHT address from `0x44` to the installed `0x45`. DS3231, AT24C32, AD5263, and TSL25911 were present and the actuator outputs stayed safe.
 - Historical limitation: the original long run later stopped publishing after 63,916 seconds. Later tests added NINA recovery counters and demonstrated much longer connectivity, but this new revision deliberately rechecks network recovery without combining it with active I2C recovery.
-- Carry-forward rule: keep the lamp disconnected for this focused I2C run. If SDA becomes persistently low again, correlate the onset with power measurements and repeat with an independently powered controller/I2C domain before adding electrical bus recovery. Propagate `0x44` to other tests and production only after this passive run succeeds, then validate active SHT transactions in Test 03.
+
+### Handoff
+
+- Keep the lamp disconnected for this focused run. After an accepted passive test, update and verify [Test 03](../03_ShtHardwareBaseline/README.md) with the replacement before changing the remaining sketches or production. Test 03 currently requires `0x45`.
 - Privacy: keep Home Assistant exports and real measurements in ignored local storage; do not commit them.

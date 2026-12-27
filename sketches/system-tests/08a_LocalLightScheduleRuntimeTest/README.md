@@ -184,7 +184,7 @@ load.
 - Confirmation status: Reopened after the v1.0.0 alarm-trigger availability and OTA failure.
 - Date / firmware revision: `08a_LocalLightScheduleRuntimeTest v1.0.2` implemented 2026-08-22.
 - Required observations: all twelve v1.0.2 acceptance steps above.
-- Anomalies or limitations: v1.0.0 became unavailable and published an impossible RTC value. Version 1.0.1 is the corrective build. Legal changes to EU DST rules require firmware maintenance; real transition-day
+- Anomalies or limitations: v1.0.0 lost HA and OTA after an alarm and published an impossible RTC value. The order and cause of these symptoms remain uncertain. Version 1.0.2 includes the v1.0.1 recovery changes and the retained-topic correction. Verify actual post-OTA availability and reset cause on this sketch, which still uses a watchdog. Legal changes to EU DST rules require firmware maintenance; real transition-day
   behavior is represented initially by deterministic self-tests rather than waiting for a seasonal boundary.
 - Safety notes to carry forward: only `0 %` is canonical normal off; non-zero live ramps must not cycle relay or
   `SHDN`; Hard Power Off always outranks the schedule.

@@ -264,7 +264,7 @@ Status: accepted
 
 ## 2026-06 – Module qualification tests and OTA-capable system tests are separate
 
-Status: accepted
+Status: accepted for test separation and OTA. The original interface preference below was superseded for installed tests. USB Serial is not always available, and periodic MQTT snapshots can miss intermediate steps. The [current interaction model](sketches/system-tests/README.md#interaction-model) uses sequenced Home Assistant history for these runs.
 
 ### Context
 

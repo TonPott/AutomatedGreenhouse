@@ -188,7 +188,7 @@ Stop immediately on a light fault, unexpected relay closure, wrong lamp response
 
 The installed `1.0.0` run completed steps 3 through 6 and 8 through 14. They remained accepted after the scale-only correction and were not repeated.
 
-The focused `1.0.1` Home Assistant history run confirmed brightness commands above the former apparent `39 %` ceiling, exact requested/effective values and readbacks through the `100 %` endpoint, complete indexed safe action sequences, and no light fault. Test 08 is complete and Test 09 may begin.
+The focused `1.0.1` Home Assistant history run confirmed brightness commands above the former apparent `39 %` ceiling, exact requested/effective values and readbacks through the `100 %` endpoint, complete indexed safe action sequences, and no light fault. This completed the light-control checks. The infrastructure retest below remains open.
 
 ### Version 1.0.4 Focused Infrastructure Retest
 

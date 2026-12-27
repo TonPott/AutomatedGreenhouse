@@ -7,7 +7,7 @@ This plan defines the ordered system-test path from the completed OTA smoke test
 - `sketches/system-tests/00_OtaSmokeTest` is the completed baseline and is not repeated here as open work.
 - Create one new sketch at a time. Do not normally create the next sketch until the previous sketch's required functions have been confirmed on the installed system. If the user explicitly requests early preparation during a final soak, document the unmet entry condition and prohibit installation until the predecessor is accepted.
 - Each new sketch must preserve the confirmed runtime behavior from the previous sketch unless a later README explicitly documents a deliberate replacement.
-- After the OTA smoke, safe-output, I2C, and SHT hardware baselines, long-run system tests should publish a focused set of production-relevant Home Assistant entities through the `Grow Controller Tests` device so Home Assistant can retain useful history graphs during multi-day runs. Avoid a parallel diagnostic MQTT client or redundant direct status/event topics when sequenced Home Assistant history provides the required evidence.
+- Use Home Assistant history for installed tests with multiple steps, starting with the passive I2C baseline. See the [interaction model](README.md#interaction-model) for the shared device and separate-device exceptions.
 - Every sketch that touches actuators must put all connected peripherals into safe states during boot before network services start. Safe states include, at minimum: relay open, fan off, AD5263 shutdown or a documented safe dimmer setting, and no unintended I2C activity from ISRs. Outputs that are not part of the current test must not have entities, commands, callbacks, or local code paths that can change them after setup.
 - Test READMEs must include a `Results And Notes For The Next Test` section. That section records confirmation status, anomalies, safe operating limits, and carry-forward assumptions that the next sketch must respect.
 - Test sketches should publish production-equivalent HA entities when those values are useful for validating the feature under test or for long-run trend review. Every HA test removes known obsolete retained discovery and state topics through its existing ArduinoHA connection. Tests 02-09 keep the shared `Grow Controller Tests` manifest synchronized and delete at most one retained topic per loop pass; separate-device tests clean only their own device ID. Other observations remain under the separated `smaeenhouse/test/<test_id>/...` MQTT namespace.
@@ -87,7 +87,7 @@ Revision `02_I2cPassiveBaseline v1.2.4` requirements:
 
 Acceptance starts with a complete controller/I2C power-off before connecting the replacement sensor; hot-plugging is excluded. Require ten clean scans, then at least four hours with the lamp physically disconnected from mains, followed by a controlled WiFi outage and final OTA. The run requires complete probe histories, real high SDA/SCL readings, no new NACKs or bus-stuck scans, stable HA/OTA, and unchanged safe outputs. If a probe stops returning, preserve the last `started` phase; automatic reset recovery is not claimed by this passive revision.
 
-Historical result: the original baseline remains documented as accepted with the former SHT31 at `0x45`. Revision `v1.1.1` exposed and `v1.1.2` corrected a WiFi-to-MQTT lifecycle defect. A later `v1.1.2` run stopped both HA and OTA between scans 82 and 83. Revision `v1.2.0` exposed early-boot NINA/watchdog ordering; `v1.2.1` restored boot but three OTA apply attempts ended in watchdog resets, and two `v1.2.2` attempts still ended in watchdog resets despite its pre-apply disable. Revision `v1.2.3` restored stable HA/OTA service, but its SHT-absent/lamp-disconnected run reached persistent SDA-low after 102 complete scans and then safely skipped 424 scans. Revision `v1.2.4` is **Reopened** for the replacement `0x44` sensor and corrected bus-stuck availability semantics. Suite-wide address propagation remains paused until this run succeeds; Test 03 then validates active SHT transactions before higher tests resume.
+The original baseline passed with the former SHT31 at `0x45`. The [Test 02 results](02_I2cPassiveBaseline/README.md#results-and-notes-for-the-next-test) cover the earlier network and watchdog regressions and the subsequent stuck bus with and without the SHT. The replacement at `0x44` responded, but repeated SDA-low preflight failures leave v1.2.4 **Reopened**. Keep the address change local to Test 02 until the passive run passes. Then align Test 03 with the replacement and validate active transactions before extending the change.
 
 ### 2a. SHT Hardware Baseline - Reopened
 
@@ -221,7 +221,7 @@ Exit criteria:
 - Hard power off works in all light modes and never requires hiding the entity.
 - No race allows relay closure before AD5263 is configured and released safely.
 
-Confirmed result: the version `1.0.0` run accepted the inherited runtime, safe relay/`SHDN` ordering, auto-mode rejection, hard power off, RTC neutrality, WiFi recovery, OTA safe state, and extended soak. Its ArduinoHA light omitted the `100` brightness scale, so HA callback values used the default `0..255` range and were clamped at `100`, appearing limited to approximately `39 %`. Version `1.0.1` set the production-equivalent `0..100` scale, compiled successfully, and the focused 2026-07-30 HA-history run confirmed commands and exact readbacks above `39 %`, including the full `100 %` endpoint. These light-control points remain complete and do not need repetition. Corrective version `1.0.3` carries forward the fixed SHT command spacing, verified EEPROM transactions, active-high A7 semantics, and sequenced HA infrastructure events; it remains reopened only for the focused infrastructure checks in the test README.
+The v1.0.0 run confirmed safe relay and `SHDN` ordering, auto-mode rejection, hard power off, RTC neutrality, WiFi recovery, OTA safe state and extended operation. Version 1.0.1 corrected the ArduinoHA brightness scale. The focused run confirmed exact readbacks above the apparent 39% ceiling through 100%. These light-control points remain complete. The [v1.0.4 infrastructure retest](08_LightRelayManualHaControlTest/README.md#version-104-focused-infrastructure-retest) remains open.
 
 ### 7a. Interim Local RTC Schedule Runtime Test
 
@@ -291,7 +291,7 @@ targets.
 
 Sketch: `sketches/system-tests/09_ArduinoScheduleRtcLightTest`
 
-Status: implemented as version `1.0.0`; hardware validation pending.
+Status: [version 1.0.2](09_ArduinoScheduleRtcLightTest/README.md) implemented. Hardware validation follows the reopened baselines and the Test 08 infrastructure checks.
 
 Required behavior:
 
@@ -374,7 +374,7 @@ Required behavior:
 
 - Preserve all confirmed behavior from earlier sketches.
 - Run all production-relevant modules together with production-relevant HA entities.
-- Capture direct MQTT test events to ignored JSONL files for later analysis.
+- Capture sequenced HA history and keep exports in ignored local storage.
 - Inject or simulate representative faults where safe: missing I2C device, AD5263 write/readback failure, fan tach absence, SHT reset status, MQTT outage, WiFi outage, invalid soil depth, and RTC/NTP failure classes where practical.
 - Keep actuator safety rules active during all injected faults.
 

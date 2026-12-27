@@ -2,10 +2,25 @@
 
 This file tracks open work, next steps, validation needs, and optional improvements. It is intentionally separate from `README.md`, `SPEC.md`, `MODULES.md`, and `docs/entity-model.md`, which describe the current target system.
 
+## Installed System Investigation
+
+Start with the [system-test plan](sketches/system-tests/TEST_PLAN.md). Earlier results remain valid for the revisions and hardware that produced them. A compiled successor does not establish hardware acceptance.
+
+1. **Reproduce the I2C failure in [Test 02 v1.2.4](sketches/system-tests/02_I2cPassiveBaseline/README.md).** The replacement SHT31 responds at `0x44`. In two runs, preflight repeatedly found SDA low and SCL high after previously successful scans. The same symptom occurred with the SHT and lamp absent in v1.2.3. The responsible component and trigger remain unknown. Keep the lamp disconnected and retain passive probing.
+2. **Check the electrical setup one variable at a time.** Document the actual module pull-ups, cable lengths, branches, ground returns and supply arrangement. Compare line levels and the 3.3 V rail near the controller and remote sensor, then repeat with an independent controller/I2C supply. Keep raw measurements local. Establish a clean four-hour run, controlled WiFi recovery and final OTA before accepting the baseline.
+3. **Recheck [Test 03](sketches/system-tests/03_ShtHardwareBaseline/README.md) and [Test 04](sketches/system-tests/04_PersistenceRtcBaseline/README.md).** Both v1.2.1 revisions remain open. After Test 02 passes, align the replacement address for active SHT validation. Verify periodic acquisition, limit round trips and EEPROM transport, record integrity and recovery before carrying changes into combined tests.
+4. **Resume focused integration checks.** [Test 05](sketches/system-tests/05_ShtAlertFanClosedLoopTest/README.md) and [Test 08](sketches/system-tests/08_LightRelayManualHaControlTest/README.md) retain their accepted fan and light results. SHT, EEPROM, A7, availability and OTA checks remain open. [Test 09](sketches/system-tests/09_ArduinoScheduleRtcLightTest/README.md) still needs real-lamp characterization and schedule validation.
+
+### Connectivity And OTA
+
+- Some runs showed repeated WiFi joins, timeouts and NINA resets while MCU uptime advanced and I2C scans stayed clean. Compare access-point and broker logs with the HA counters around the next outage. Check OTA reachability separately. A common cause with the bus failure has not been established.
+- Test 02 v1.2.1 and v1.2.2 reset during OTA flashing. The current passive sketch leaves the watchdog disabled. Verify the reboot and resumed scans after upload before closing the issue.
+- [Test 08a](sketches/system-tests/08a_LocalLightScheduleRuntimeTest/README.md) lost both HA and OTA after an alarm on v1.0.0. Corrective v1.0.2 still needs installed validation. [Test 08b](sketches/system-tests/08b_RelayBypassDimmerDiagnosticTest/README.md) remains a pending, supervised relay-contact diagnostic. Its result cannot establish an electrical OFF state or replace the production relay.
+
 ## Immediate Validation
 
 - Run an Arduino IDE compile/build check for the main sketch.
-- Verify the repository script compile path with `scripts/check-arduino`.
+- Verify the repository script compile path with `scripts/check-arduino`. In [the Bash check](scripts/check-arduino.sh), separate the temporary credentials path from its log output and test cleanup after success and failure. Confirm that existing local files remain untouched.
 - Run or verify the AD5263 bench test sketch after the corrected mapping.
 - Verify that the current code and documentation stay aligned before merging.
 
@@ -29,31 +44,24 @@ The interrupt assignments were checked against the actual `g_APinDescription` in
 | Fan tachometer | `A1` / `PB02` / `EXTINT2` | Compatible. Stable RPM plus functional no-pulse fault and recovery behavior passed in Test 05. Keep the assignment; only the optional isolated tach-wire electrical-path check remains. Do not assign another active interrupt source to `EXTINT2`; `A0` shares that EIC channel in the core but is currently used only as an analog soil input. |
 | TSL25911 INT | `D9` / `PA20` / `EXTINT4` | Compatible and distinct from the RTC and fan channels. Keep it reserved and bench-test the interrupt behavior before enabling it in production firmware. |
 
-Before accepting the SHT ALERT pin migration, use Test 05 v1.1.4 to verify physical routing, 3.3 V push-pull active-high behavior, `irq_attached=true`, repeated rising-edge counts across separate alert assertions, and simultaneous RTC and fan-tach interrupts. Test 03 remains useful for SHT transaction stability but its older edge configuration is not physical-polarity acceptance evidence. Future TSL2591 interrupt coexistence still needs its own test. After successful hardware validation, update the production `Config.h`, schematic, `HARDWARE.md`, `SPEC.md`, and `MODULES.md` together. Avoid NINA/SPI pins as replacement candidates.
+Before accepting the SHT ALERT pin migration, use Test 05 v1.1.5 to verify physical routing, active-high behavior and two distinct rising edges with the fan off. Test 03 v1.2.1 also uses `RISING`, but a clean measurement run alone does not demonstrate physical alert edges. Check coexistence with RTC and fan-tach interrupts separately. Future TSL2591 interrupt coexistence still needs its own test. After successful hardware validation, update the production `Config.h`, schematic, `HARDWARE.md`, `SPEC.md`, and `MODULES.md` together. Avoid NINA/SPI pins as replacement candidates.
+
+### Other Hardware Checks
 
 - Validate the unrestricted AD5263 mapping and effective lower/upper resistance limits with the real lamp driver. Sweep the complete `0..100 %` command range in both directions, record the first reliably illuminated value and the first effective full-output value, and check for material turn-on/turn-off hysteresis or delayed response. Do not introduce a provisional minimum clamp; convert the measured results into compile-time installation bounds only after validation.
 - Validate SHDN behavior and relay sequencing.
 - Run System Test 08b as a supervised relay-contact-bypass diagnostic: power the controller and AD5263 before connecting lamp mains, keep manual mains disconnection immediately available, confirm that D4 remains HIGH, and compare stability with the accepted Test 08 relay-contact run. A stable bypass result shifts investigation toward mains-contact switching, inrush, or lamp-driver disturbance; another failure shifts it toward relay-coil, I2C/dimmer, power-integrity, or firmware causes. This test does not replace the relay or establish a production OFF mechanism.
 - Optionally isolate the conditioned fan-tach electrical path by disconnecting only the tach signal while the fan remains powered; functional command-on/no-pulses fault detection and recovery already passed when the complete fan connector was disconnected and restored.
 - Validate CQRTSL25911 placement, I2C address `0x29`, INT wiring on `PIN_LIGHT_SENSOR_INT`, and useful lux/raw ranges with lamp off and at representative dim levels.
-- Revalidate reopened System Tests 02 v1.1.1, 03 v1.2.1, and 04 v1.2.1 before transferring their I2C, SHT31, or EEPROM routines into Test 05 or later combined tests. Preserve the historical accepted results, but require the focused scan/round-trip/write/soak/OTA evidence documented in each test README.
 - Validate production WiFi reconnect after sketch upload or WiFiNINA module state transitions.
 - Validate production MQTT reconnect after broker outage while WiFi stays connected.
 - Validate production NTP serial diagnostics for success and representative failure cases.
 
 ## System And Diagnostic Test Follow-Up
 
-- Introduce OTA-capable system and diagnostic tests under `sketches/system-tests/` after the documentation structure has been reviewed.
-- Start with a minimal OTA smoke test that validates only WiFi connection, OTA startup, regular OTA polling, fixed-IP or normal DNS-hostname upload, reboot, and continued OTA availability.
-- Keep OTA-capable system tests online by design, with indefinite reconnect attempts and no intentional permanent offline mode.
-- Prefer direct MQTT test topics over Home Assistant entities for remote system-test interaction.
-- Keep Home Assistant out of the default system-test interface; add at most one explicit HA integration test unless a later decision changes that.
-- Add structured output capture tooling for MQTT-capable system tests, ideally writing JSONL files under ignored local paths such as `.local/test-runs/`.
-- Keep MQTT Explorer available for manual interaction, but do not rely on it as the only serious analysis capture path.
-- Define delay rules for OTA-capable system tests: no blocking delays over 5 seconds, intentional blocking delays over 1 second announced on Serial, and long workflows normally implemented as state machines.
-- Add a shared system-test runtime only after the OTA smoke test shape is reviewed.
-- Consider shared test credentials across production firmware, hardware module qualification tests, and system tests without committing real credentials.
-- Keep mDNS as a future compile-time option for OTA-capable system tests; the project default is fixed-IP or normal DNS-hostname upload without an mDNS dependency.
+- Follow the [installed-test conventions](sketches/system-tests/README.md) for sequenced HA history, retained discovery cleanup, independent OTA polling and indefinite WiFi retries. Check that the selected sketch remains observable without USB Serial.
+- Consider a shared runtime and shared local credential layout after the reopened baselines pass. Preserve sketch-local buildability and keep real credentials outside Git.
+- Keep fixed-IP or normal DNS-hostname uploads as the default. Consider optional mDNS support where reliable.
 
 ## Home Assistant Follow-Up
 
